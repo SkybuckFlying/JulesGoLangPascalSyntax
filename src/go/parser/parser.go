@@ -346,7 +346,7 @@ func (p *parser) expectClosing(tok token.Token, context string) token.Pos {
 // expectSemi consumes a semicolon and returns the applicable line comment.
 func (p *parser) expectSemi() (comment *ast.CommentGroup) {
 	switch p.tok {
-	case token.RPAREN, token.RBRACE:
+	case token.RPAREN, token.END:
 		return nil // semicolon is optional before a closing ')' or '}'
 	case token.COMMA:
 		// permit a ',' instead of a ';' but complain
@@ -451,7 +451,7 @@ var exprEnd = map[token.Token]bool{
 	token.SEMICOLON: true,
 	token.RPAREN:    true,
 	token.RBRACK:    true,
-	token.RBRACE:    true,
+	token.END:    true,
 }
 
 // ----------------------------------------------------------------------------
@@ -651,7 +651,7 @@ func (p *parser) parseFieldDecl() *ast.Field {
 	switch p.tok {
 	case token.IDENT:
 		name := p.parseIdent()
-		if p.tok == token.PERIOD || p.tok == token.STRING || p.tok == token.SEMICOLON || p.tok == token.RBRACE {
+		if p.tok == token.PERIOD || p.tok == token.STRING || p.tok == token.SEMICOLON || p.tok == token.END {
 			// embedded type
 			typ = name
 			if p.tok == token.PERIOD {
@@ -736,7 +736,7 @@ func (p *parser) parseStructType() *ast.StructType {
 	}
 
 	pos := p.expect(token.STRUCT)
-	lbrace := p.expect(token.LBRACE)
+	lbrace := p.expect(token.BEGIN)
 	var list []*ast.Field
 	for p.tok == token.IDENT || p.tok == token.MUL || p.tok == token.LPAREN {
 		// a field declaration cannot start with a '(' but we accept
@@ -744,7 +744,7 @@ func (p *parser) parseStructType() *ast.StructType {
 		// (parseFieldDecl will check and complain if necessary)
 		list = append(list, p.parseFieldDecl())
 	}
-	rbrace := p.expect(token.RBRACE)
+	rbrace := p.expect(token.END)
 
 	return &ast.StructType{
 		Struct: pos,
@@ -1250,7 +1250,7 @@ func (p *parser) parseInterfaceType() *ast.InterfaceType {
 	}
 
 	pos := p.expect(token.INTERFACE)
-	lbrace := p.expect(token.LBRACE)
+	lbrace := p.expect(token.BEGIN)
 
 	var list []*ast.Field
 
@@ -1281,7 +1281,7 @@ parseElements:
 
 	// TODO(rfindley): the error produced here could be improved, since we could
 	// accept an identifier, 'type', or a '}' at this point.
-	rbrace := p.expect(token.RBRACE)
+	rbrace := p.expect(token.END)
 
 	return &ast.InterfaceType{
 		Interface: pos,
@@ -1409,7 +1409,7 @@ func (p *parser) parseStmtList() (list []ast.Stmt) {
 		defer un(trace(p, "StatementList"))
 	}
 
-	for p.tok != token.CASE && p.tok != token.DEFAULT && p.tok != token.RBRACE && p.tok != token.EOF {
+	for p.tok != token.CASE && p.tok != token.DEFAULT && p.tok != token.END && p.tok != token.EOF {
 		list = append(list, p.parseStmt())
 	}
 
@@ -1421,9 +1421,9 @@ func (p *parser) parseBody() *ast.BlockStmt {
 		defer un(trace(p, "Body"))
 	}
 
-	lbrace := p.expect(token.LBRACE)
+	lbrace := p.expect(token.BEGIN)
 	list := p.parseStmtList()
-	rbrace := p.expect2(token.RBRACE)
+	rbrace := p.expect2(token.END)
 
 	return &ast.BlockStmt{Lbrace: lbrace, List: list, Rbrace: rbrace}
 }
@@ -1433,9 +1433,9 @@ func (p *parser) parseBlockStmt() *ast.BlockStmt {
 		defer un(trace(p, "BlockStmt"))
 	}
 
-	lbrace := p.expect(token.LBRACE)
+	lbrace := p.expect(token.BEGIN)
 	list := p.parseStmtList()
-	rbrace := p.expect2(token.RBRACE)
+	rbrace := p.expect2(token.END)
 
 	return &ast.BlockStmt{Lbrace: lbrace, List: list, Rbrace: rbrace}
 }
@@ -1449,7 +1449,7 @@ func (p *parser) parseFuncTypeOrLit() ast.Expr {
 	}
 
 	typ := p.parseFuncType()
-	if p.tok != token.LBRACE {
+	if p.tok != token.BEGIN {
 		// function type only
 		return typ
 	}
@@ -1648,7 +1648,7 @@ func (p *parser) parseValue() ast.Expr {
 		defer un(trace(p, "Element"))
 	}
 
-	if p.tok == token.LBRACE {
+	if p.tok == token.BEGIN {
 		return p.parseLiteralValue(nil)
 	}
 
@@ -1677,9 +1677,9 @@ func (p *parser) parseElementList() (list []ast.Expr) {
 		defer un(trace(p, "ElementList"))
 	}
 
-	for p.tok != token.RBRACE && p.tok != token.EOF {
+	for p.tok != token.END && p.tok != token.EOF {
 		list = append(list, p.parseElement())
-		if !p.atComma("composite literal", token.RBRACE) {
+		if !p.atComma("composite literal", token.END) {
 			break
 		}
 		p.next()
@@ -1695,14 +1695,14 @@ func (p *parser) parseLiteralValue(typ ast.Expr) ast.Expr {
 		defer un(trace(p, "LiteralValue"))
 	}
 
-	lbrace := p.expect(token.LBRACE)
+	lbrace := p.expect(token.BEGIN)
 	var elts []ast.Expr
 	p.exprLev++
-	if p.tok != token.RBRACE {
+	if p.tok != token.END {
 		elts = p.parseElementList()
 	}
 	p.exprLev--
-	rbrace := p.expectClosing(token.RBRACE, "composite literal")
+	rbrace := p.expectClosing(token.END, "composite literal")
 	return &ast.CompositeLit{Type: typ, Lbrace: lbrace, Elts: elts, Rbrace: rbrace}
 }
 
@@ -1732,12 +1732,12 @@ func (p *parser) parsePrimaryExpr(x ast.Expr) ast.Expr {
 			default:
 				pos := p.pos
 				p.errorExpected(pos, "selector or type assertion")
-				// TODO(rFindley) The check for token.RBRACE below is a targeted fix
+				// TODO(rFindley) The check for token.END below is a targeted fix
 				//                to error recovery sufficient to make the x/tools tests to
 				//                pass with the new parsing logic introduced for type
 				//                parameters. Remove this once error recovery has been
 				//                more generally reconsidered.
-				if p.tok != token.RBRACE {
+				if p.tok != token.END {
 					p.next() // make progress
 				}
 				sel := &ast.Ident{NamePos: pos, Name: "_"}
@@ -1747,7 +1747,7 @@ func (p *parser) parsePrimaryExpr(x ast.Expr) ast.Expr {
 			x = p.parseIndexOrSliceOrInstance(x)
 		case token.LPAREN:
 			x = p.parseCallOrConversion(x)
-		case token.LBRACE:
+		case token.BEGIN:
 			// operand may have returned a parenthesized complit
 			// type; accept it but complain if we have a complit
 			t := ast.Unparen(x)
@@ -2045,7 +2045,7 @@ func (p *parser) parseReturnStmt() *ast.ReturnStmt {
 	pos := p.pos
 	p.expect(token.RETURN)
 	var x []ast.Expr
-	if p.tok != token.SEMICOLON && p.tok != token.RBRACE {
+	if p.tok != token.SEMICOLON && p.tok != token.END {
 		x = p.parseList(true)
 	}
 	p.expectSemi()
@@ -2087,12 +2087,12 @@ func (p *parser) makeExpr(s ast.Stmt, want string) ast.Expr {
 // in cmd/compile/internal/syntax/parser.go, which has
 // been tuned for better error handling.
 func (p *parser) parseIfHeader() (init ast.Stmt, cond ast.Expr) {
-	if p.tok == token.LBRACE {
+	if p.tok == token.BEGIN {
 		p.error(p.pos, "missing condition in if statement")
 		cond = &ast.BadExpr{From: p.pos, To: p.pos}
 		return
 	}
-	// p.tok != token.LBRACE
+	// p.tok != token.BEGIN
 
 	prevLev := p.exprLev
 	p.exprLev = -1
@@ -2111,7 +2111,7 @@ func (p *parser) parseIfHeader() (init ast.Stmt, cond ast.Expr) {
 		pos token.Pos
 		lit string // ";" or "\n"; valid if pos.IsValid()
 	}
-	if p.tok != token.LBRACE {
+	if p.tok != token.BEGIN {
 		if p.tok == token.SEMICOLON {
 			semi.pos = p.pos
 			semi.lit = p.lit
@@ -2119,7 +2119,7 @@ func (p *parser) parseIfHeader() (init ast.Stmt, cond ast.Expr) {
 		} else {
 			p.expect(token.SEMICOLON)
 		}
-		if p.tok != token.LBRACE {
+		if p.tok != token.BEGIN {
 			condStmt, _ = p.parseSimpleStmt(basic)
 		}
 	} else {
@@ -2164,7 +2164,7 @@ func (p *parser) parseIfStmt() *ast.IfStmt {
 		switch p.tok {
 		case token.IF:
 			else_ = p.parseIfStmt()
-		case token.LBRACE:
+		case token.BEGIN:
 			else_ = p.parseBlockStmt()
 			p.expectSemi()
 		default:
@@ -2232,7 +2232,7 @@ func (p *parser) parseSwitchStmt() ast.Stmt {
 	pos := p.expect(token.SWITCH)
 
 	var s1, s2 ast.Stmt
-	if p.tok != token.LBRACE {
+	if p.tok != token.BEGIN {
 		prevLev := p.exprLev
 		p.exprLev = -1
 		if p.tok != token.SEMICOLON {
@@ -2242,7 +2242,7 @@ func (p *parser) parseSwitchStmt() ast.Stmt {
 			p.next()
 			s1 = s2
 			s2 = nil
-			if p.tok != token.LBRACE {
+			if p.tok != token.BEGIN {
 				// A TypeSwitchGuard may declare a variable in addition
 				// to the variable declared in the initial SimpleStmt.
 				// Introduce extra scope to avoid redeclaration errors:
@@ -2262,12 +2262,12 @@ func (p *parser) parseSwitchStmt() ast.Stmt {
 	}
 
 	typeSwitch := p.isTypeSwitchGuard(s2)
-	lbrace := p.expect(token.LBRACE)
+	lbrace := p.expect(token.BEGIN)
 	var list []ast.Stmt
 	for p.tok == token.CASE || p.tok == token.DEFAULT {
 		list = append(list, p.parseCaseClause())
 	}
-	rbrace := p.expect(token.RBRACE)
+	rbrace := p.expect(token.END)
 	p.expectSemi()
 	body := &ast.BlockStmt{Lbrace: lbrace, List: list, Rbrace: rbrace}
 
@@ -2336,12 +2336,12 @@ func (p *parser) parseSelectStmt() *ast.SelectStmt {
 	}
 
 	pos := p.expect(token.SELECT)
-	lbrace := p.expect(token.LBRACE)
+	lbrace := p.expect(token.BEGIN)
 	var list []ast.Stmt
 	for p.tok == token.CASE || p.tok == token.DEFAULT {
 		list = append(list, p.parseCommClause())
 	}
-	rbrace := p.expect(token.RBRACE)
+	rbrace := p.expect(token.END)
 	p.expectSemi()
 	body := &ast.BlockStmt{Lbrace: lbrace, List: list, Rbrace: rbrace}
 
@@ -2357,7 +2357,7 @@ func (p *parser) parseForStmt() ast.Stmt {
 
 	var s1, s2, s3 ast.Stmt
 	var isRange bool
-	if p.tok != token.LBRACE {
+	if p.tok != token.BEGIN {
 		prevLev := p.exprLev
 		p.exprLev = -1
 		if p.tok != token.SEMICOLON {
@@ -2380,7 +2380,7 @@ func (p *parser) parseForStmt() ast.Stmt {
 				s2, _ = p.parseSimpleStmt(basic)
 			}
 			p.expectSemi()
-			if p.tok != token.LBRACE {
+			if p.tok != token.BEGIN {
 				s3, _ = p.parseSimpleStmt(basic)
 			}
 		}
@@ -2460,7 +2460,7 @@ func (p *parser) parseStmt() (s ast.Stmt) {
 		s = p.parseReturnStmt()
 	case token.BREAK, token.CONTINUE, token.GOTO, token.FALLTHROUGH:
 		s = p.parseBranchStmt(p.tok)
-	case token.LBRACE:
+	case token.BEGIN:
 		s = p.parseBlockStmt()
 		p.expectSemi()
 	case token.IF:
@@ -2477,7 +2477,7 @@ func (p *parser) parseStmt() (s ast.Stmt) {
 		// (handle correctly anyway)
 		s = &ast.EmptyStmt{Semicolon: p.pos, Implicit: p.lit == "\n"}
 		p.next()
-	case token.RBRACE:
+	case token.END:
 		// a semicolon may be omitted before a closing "}"
 		s = &ast.EmptyStmt{Semicolon: p.pos, Implicit: true}
 	default:
@@ -2799,12 +2799,12 @@ func (p *parser) parseFuncDecl() *ast.FuncDecl {
 
 	var body *ast.BlockStmt
 	switch p.tok {
-	case token.LBRACE:
+	case token.BEGIN:
 		body = p.parseBody()
 		p.expectSemi()
 	case token.SEMICOLON:
 		p.next()
-		if p.tok == token.LBRACE {
+		if p.tok == token.BEGIN {
 			// opening { of function declaration on next line
 			p.error(p.pos, "unexpected semicolon or newline before {")
 			body = p.parseBody()

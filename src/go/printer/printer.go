@@ -425,7 +425,7 @@ func (p *printer) writeCommentPrefix(pos, next token.Position, prev *ast.Comment
 				// closing block and stop (this scenario appears with
 				// comments before a case label where the comments
 				// apply to the next case instead of the current one)
-				if tok != token.RBRACE && pos.Column == next.Column {
+				if tok != token.END && pos.Column == next.Column {
 					continue
 				}
 			case newline, formfeed:
@@ -801,7 +801,7 @@ func (p *printer) intersperseComments(next token.Position, tok token.Token) (wro
 		// before EOF, and before a closing '}' unless explicitly disabled.
 		if last.Text[1] == '/' ||
 			tok == token.EOF ||
-			tok == token.RBRACE && p.mode&noExtraLinebreak == 0 {
+			tok == token.END && p.mode&noExtraLinebreak == 0 {
 			needsLinebreak = true
 		}
 		return p.writeCommentSuffix(needsLinebreak)
@@ -979,7 +979,7 @@ func (p *printer) print(args ...any) {
 			// some keywords followed by a newline imply a semicolon
 			switch x {
 			case token.BREAK, token.CONTINUE, token.FALLTHROUGH, token.RETURN,
-				token.INC, token.DEC, token.RPAREN, token.RBRACK, token.RBRACE:
+				token.INC, token.DEC, token.RPAREN, token.RBRACK, token.END:
 				impliedSemi = true
 			}
 			p.lastTok = x

@@ -502,15 +502,15 @@ func (p *printer) fieldList(fields *ast.FieldList, isStruct, isIncomplete bool) 
 		if len(list) == 0 {
 			// no blank between keyword and {} in this case
 			p.setPos(lbrace)
-			p.print(token.LBRACE)
+			p.print(token.BEGIN)
 			p.setPos(rbrace)
-			p.print(token.RBRACE)
+			p.print(token.END)
 			return
 		} else if p.isOneLineFieldList(list) {
 			// small enough - print on one line
 			// (don't use identList and ignore source line breaks)
 			p.setPos(lbrace)
-			p.print(token.LBRACE, blank)
+			p.print(token.BEGIN, blank)
 			f := list[0]
 			if isStruct {
 				for i, x := range f.Names {
@@ -536,7 +536,7 @@ func (p *printer) fieldList(fields *ast.FieldList, isStruct, isIncomplete bool) 
 			}
 			p.print(blank)
 			p.setPos(rbrace)
-			p.print(token.RBRACE)
+			p.print(token.END)
 			return
 		}
 	}
@@ -544,7 +544,7 @@ func (p *printer) fieldList(fields *ast.FieldList, isStruct, isIncomplete bool) 
 
 	p.print(blank)
 	p.setPos(lbrace)
-	p.print(token.LBRACE, indent)
+	p.print(token.BEGIN, indent)
 	if hasComments || len(list) > 0 {
 		p.print(formfeed)
 	}
@@ -593,7 +593,7 @@ func (p *printer) fieldList(fields *ast.FieldList, isStruct, isIncomplete bool) 
 			if len(list) > 0 {
 				p.print(formfeed)
 			}
-			p.flush(p.posFor(rbrace), token.RBRACE) // make sure we don't lose the last line comment
+			p.flush(p.posFor(rbrace), token.END) // make sure we don't lose the last line comment
 			p.setLineComment("// " + filteredMsg)
 		}
 
@@ -634,14 +634,14 @@ func (p *printer) fieldList(fields *ast.FieldList, isStruct, isIncomplete bool) 
 			if len(list) > 0 {
 				p.print(formfeed)
 			}
-			p.flush(p.posFor(rbrace), token.RBRACE) // make sure we don't lose the last line comment
+			p.flush(p.posFor(rbrace), token.END) // make sure we don't lose the last line comment
 			p.setLineComment("// contains filtered or unexported methods")
 		}
 
 	}
 	p.print(unindent, formfeed)
 	p.setPos(rbrace)
-	p.print(token.RBRACE)
+	p.print(token.END)
 }
 
 // ----------------------------------------------------------------------------
@@ -1015,7 +1015,7 @@ func (p *printer) expr1(expr ast.Expr, prec1, depth int) {
 		}
 		p.level++
 		p.setPos(x.Lbrace)
-		p.print(token.LBRACE)
+		p.print(token.BEGIN)
 		p.exprList(x.Lbrace, x.Elts, 1, commaTerm, x.Rbrace, x.Incomplete)
 		// do not insert extra line break following a /*-style comment
 		// before the closing '}' as it might break the code if there
@@ -1030,7 +1030,7 @@ func (p *printer) expr1(expr ast.Expr, prec1, depth int) {
 		// the proper level of indentation
 		p.print(indent, unindent, mode)
 		p.setPos(x.Rbrace)
-		p.print(token.RBRACE, mode)
+		p.print(token.END, mode)
 		p.level--
 
 	case *ast.Ellipsis:
@@ -1226,11 +1226,11 @@ func (p *printer) stmtList(list []ast.Stmt, nindent int, nextIsRBrace bool) {
 // block prints an *ast.BlockStmt; it always spans at least two lines.
 func (p *printer) block(b *ast.BlockStmt, nindent int) {
 	p.setPos(b.Lbrace)
-	p.print(token.LBRACE)
+	p.print(token.BEGIN)
 	p.stmtList(b.List, nindent, true)
 	p.linebreak(p.lineFor(b.Rbrace), 1, ignore, true)
 	p.setPos(b.Rbrace)
-	p.print(token.RBRACE)
+	p.print(token.END)
 }
 
 func isTypeName(x ast.Expr) bool {
@@ -1457,9 +1457,9 @@ func (p *printer) stmt(stmt ast.Stmt, nextIsRBrace bool) {
 				// This can only happen with an incorrectly
 				// constructed AST. Permit it but print so
 				// that it can be parsed without errors.
-				p.print(token.LBRACE, indent, formfeed)
+				p.print(token.BEGIN, indent, formfeed)
 				p.stmt(s.Else, true)
-				p.print(unindent, formfeed, token.RBRACE)
+				p.print(unindent, formfeed, token.END)
 			}
 		}
 
@@ -1508,9 +1508,9 @@ func (p *printer) stmt(stmt ast.Stmt, nextIsRBrace bool) {
 		if len(body.List) == 0 && !p.commentBefore(p.posFor(body.Rbrace)) {
 			// print empty select statement w/o comments on one line
 			p.setPos(body.Lbrace)
-			p.print(token.LBRACE)
+			p.print(token.BEGIN)
 			p.setPos(body.Rbrace)
-			p.print(token.RBRACE)
+			p.print(token.END)
 		} else {
 			p.block(body, 0)
 		}
@@ -1884,7 +1884,7 @@ func (p *printer) funcBody(headerSize int, sep whiteSpace, b *ast.BlockStmt) {
 	if headerSize+p.bodySize(b, maxSize) <= maxSize {
 		p.print(sep)
 		p.setPos(b.Lbrace)
-		p.print(token.LBRACE)
+		p.print(token.BEGIN)
 		if len(b.List) > 0 {
 			p.print(blank)
 			for i, s := range b.List {
@@ -1897,7 +1897,7 @@ func (p *printer) funcBody(headerSize int, sep whiteSpace, b *ast.BlockStmt) {
 		}
 		p.print(noExtraLinebreak)
 		p.setPos(b.Rbrace)
-		p.print(token.RBRACE, noExtraLinebreak)
+		p.print(token.END, noExtraLinebreak)
 		return
 	}
 

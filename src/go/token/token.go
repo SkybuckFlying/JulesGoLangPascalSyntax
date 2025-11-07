@@ -81,19 +81,18 @@ const (
 
 	LPAREN // (
 	LBRACK // [
-	LBRACE // {
 	COMMA  // ,
 	PERIOD // .
 
 	RPAREN    // )
 	RBRACK    // ]
-	RBRACE    // }
 	SEMICOLON // ;
 	COLON     // :
 	operator_end
 
 	keyword_beg
 	// Keywords
+	BEGIN
 	BREAK
 	CASE
 	CHAN
@@ -103,6 +102,7 @@ const (
 	DEFAULT
 	DEFER
 	ELSE
+	END
 	FALLTHROUGH
 	FOR
 
@@ -190,16 +190,15 @@ var tokens = [...]string{
 
 	LPAREN: "(",
 	LBRACK: "[",
-	LBRACE: "{",
 	COMMA:  ",",
 	PERIOD: ".",
 
 	RPAREN:    ")",
 	RBRACK:    "]",
-	RBRACE:    "}",
 	SEMICOLON: ";",
 	COLON:     ":",
 
+	BEGIN:    "begin",
 	BREAK:    "break",
 	CASE:     "case",
 	CHAN:     "chan",
@@ -209,6 +208,7 @@ var tokens = [...]string{
 	DEFAULT:     "default",
 	DEFER:       "defer",
 	ELSE:        "else",
+	END:         "end",
 	FALLTHROUGH: "fallthrough",
 	FOR:         "for",
 
